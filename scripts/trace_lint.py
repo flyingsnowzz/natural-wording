@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""可选的文本痕迹统计工具：只提示，不改写、不写回文件。
+
+用法：
+    python3 trace_lint.py 文件路径
+    cat 文本 | python3 trace_lint.py
+
+输出的是识别强度提示，不是删除配额，也不是 AI 检测结果。
+"""
+
+import re
+import sys
+from collections import Counter
+
+ZH_WORDS = [
+    "值得注意的是", "不可否认", "总体而言", "换句话说", "事实上", "总而言之",
+    "至关重要", "深入探讨", "无缝", "闭环", "赋能", "助力", "驱动", "打造",
+    "底层逻辑", "赛道", "抓手", "宏大叙事", "话语场", "本质上",
+    "拆一拆", "盘一盘", "捋一捋", "划重点", "敲黑板", "说白了", "归根结底",
+    "遮羞布", "揭开真面目", "戳穿谎言", "万能钥匙", "万能解药",
+]
+EN_WORDS = [
+    "delve", "pivotal", "crucial", "testament", "tapestry", "underscore",
+    "showcase", "vibrant", "seamless", "robust", "additionally", "moreover",
+    "in conclusion", "it is worth noting", "landscape", "realm",
+]
+STRUCTURES = [
+    ("二分对照壳", r"不是.{1,20}而是|不在于.{1,20}而在于|not (?:just|only|merely).{0,40}but"),
+    ("关联词对", r"一旦.{0,20}就|只有.{0,20}才|无论.{0,20}都|正是因为.{0,20}所以|随着.{0,20}的发展"),
+    ("步骤承接", r"(?:拆完|说完|看完|理完|梳理完).{0,10}(?:再|便|就)"),
+    ("戏剧化揭露", r"扯下.{0,6}面具|撕下.{0,6}外衣|揭开.{0,6}真面目|戳穿.{0,6}谎言"),
+    ("极值判断壳", r"最(?:残酷|可怕|麻烦|棘手|讽刺|吊诡).{0,8}(?:地方|之处)在于|真正可怕的是"),
+    ("位置定位壳", r"(?:正在|恰恰|就)(?:这里|这一点上)|裂缝里|夹缝中"),
+    ("协作口吻", r"作为\s*(?:AI|人工智能)|截至我的知识|希望这能帮助你|接下来我们将|我们先来看|下面我们"),
+]
+CHATBOT = [
+    "I hope this helps", "Great question", "Let me know", "Would you like",
+    "好问题", "希望这对您有帮助", "希望这对你有帮助", "如果您愿意",
+]
+
+
+def read_input(path):
+    if path:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    return sys.stdin.read()
+
+
+def protected_spans(text):
+    """代码块与行内代码不参与统计。"""
+    spans = []
+    for match in re.finditer(r"```.*?```|`[^`\n]+`", text, re.S):
+        spans.append(match.span())
+    return spans
+
+
+def in_protected(pos, spans):
+    return any(start <= pos < end for start, end in spans)
+
+
+def count_hits(text, needles, spans, flags=0):
+    found = Counter()
+    for needle in needles:
+        pattern = re.compile(re.escape(needle), flags)
+        for match in pattern.finditer(text):
+            if not in_protected(match.start(), spans):
+                found[needle] += 1
+    return found
+
+
+def report(text):
+    spans = protected_spans(text)
+    print("文本痕迹统计（识别强度提示，不是删除配额，也不是 AI 检测结果）")
+    print("-" * 60)
+
+    zh = count_hits(text, ZH_WORDS, spans)
+    en = count_hits(text, EN_WORDS, spans, re.I)
+    words = zh + en
+    if words:
+        print("高频词命中：")
+        for word, count in words.most_common():
+            print(f"  {word}: {count}")
+    else:
+        print("高频词命中：无")
+
+    print("结构模板命中：")
+    any_struct = False
+    for label, pattern in STRUCTURES:
+        hits = [m for m in re.finditer(pattern, text, re.I) if not in_protected(m.start(), spans)]
+        if hits:
+            any_struct = True
+            print(f"  {label}: {len(hits)}")
+            for match in hits[:3]:
+                snippet = match.group(0).replace("\n", " ")[:40]
+                print(f"    - {snippet}")
+    if not any_struct:
+        print("  无")
+
+    bot = count_hits(
+        text, CHATBOT, spans,
+        re.I,
+    )
+    if bot:
+        print("聊天残留命中：")
+        for phrase, count in bot.most_common():
+            print(f"  {phrase}: {count}")
+
+    body = re.sub(r"```.*?```|`[^`\n]+`", "", text, flags=re.S)
+    dashes = body.count("—") + body.count("–")
+    colons = body.count("：") + body.count(":")
+    print("标点密度：破折号 %d，冒号 %d（按语义判断，不设硬门槛）" % (dashes, colons))
+
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", body) if p.strip()]
+    lengths = [len(p) for p in paragraphs]
+    if lengths:
+        short = sum(1 for n in lengths if n < 40)
+        long = sum(1 for n in lengths if n > 250)
+        print(f"段落数：{len(lengths)}，短段 {short}，厚段 {long}")
+        runs = Counter()
+        run = 1
+        for i in range(1, len(lengths)):
+            same = (lengths[i] < 40) == (lengths[i - 1] < 40)
+            run = run + 1 if same else 1
+            runs[run] += 1
+        max_run = max(runs) if runs else 0
+        if max_run >= 3:
+            print(f"  注意：存在连续 {max_run} 段同类长度，检查段落节奏")
+
+    print("-" * 60)
+    print("请回到原文语境逐条判断。单次出现且读感自然的不算问题。")
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else None
+    report(read_input(path))
+
+
+if __name__ == "__main__":
+    main()
