@@ -204,33 +204,3 @@ natural-wording/
     └── trace_lint.py           # 可选统计脚本，只提示不改写
 ```
 
----
-
-## 十一、版本记录
-
-### 1.1.0（2026-11-29）
-
-- 修复失效的安装状态声明。
-- 补入警示符号白名单，防止医学、安全、法律文本被误删否定含义。
-- 补入专业文本避免过度口语化边界，修正「四字词排比」示例。
-- 补入标题与引号保护，明确 20 字规则只适用于新拟标题。
-- `trace_lint.py` 补齐 31 条中文模式映射，新增 `--coverage`，补强起跑式铺垫、假想敌辩论、首句复读标题等检测。
-- 补入低信息量背景句判定示例。
-- 版本号与 `allowed-tools` 元数据同步。
-
-### 1.0.0-draft
-
-- 整合 `blader/humanizer`、`op7418/Humanizer-zh`、`MrGeDiao/shuorenhua`、`OUBIGFA/De-AI-Prompt-Enhancer` 的核心规则，形成初版技能。
-
----
-
-## 十二、来源
-
-规则整合自：
-
-- `blader/humanizer` v4.0.0（MIT）：英文 26 条模式。
-- `op7418/Humanizer-zh`（MIT）：中文 31 条模式。
-- `MrGeDiao/shuorenhua`（MIT）：编辑边界、保真护栏、修订模式。
-- `OUBIGFA/De-AI-Prompt-Enhancer`：痕迹索引、五维评分、风格校准与翻译护栏。
-
-各参考文件末尾保留具体出处。所有规则均为重写与压缩，不是原文复制。
