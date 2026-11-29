@@ -28,25 +28,15 @@
 
 ## 三、安装
 
-### WorkBuddy
-
-在当前环境中，技能已安装在：
-
-```text
-~/.workbuddy/skills/natural-wording/
-```
-
-从本仓库重新安装时，复制整个目录，不要只复制 `SKILL.md`：
+本仓库是独立 Skill 包，不绑定特定产品。把整个目录放进目标 Agent 框架的技能目录即可；不要只复制 `SKILL.md`。
 
 ```bash
-cp -R /path/to/natural-wording ~/.workbuddy/skills/natural-wording
+cp -R /path/to/natural-wording <your-agent-skills-dir>/natural-wording
 ```
 
-安装后重新打开会话，让技能列表刷新。
+以 WorkBuddy 为例，目标目录是 `~/.workbuddy/skills/natural-wording/`；其他框架按各自约定放置。安装后按框架要求刷新技能列表。
 
-### 其他 Agent 框架
-
-把本目录整体放入该框架的技能目录，保留以下结构：
+保留以下目录结构：
 
 ```text
 natural-wording/
