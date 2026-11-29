@@ -18,20 +18,38 @@ ZH_WORDS = [
     "底层逻辑", "赛道", "抓手", "宏大叙事", "话语场", "本质上",
     "拆一拆", "盘一盘", "捋一捋", "划重点", "敲黑板", "说白了", "归根结底",
     "遮羞布", "揭开真面目", "戳穿谎言", "万能钥匙", "万能解药",
+    # 补：拔高与评价类（对应 patterns-zh 12-17、trace-index 词表层）
+    "彰显", "彰显着", "充分体现了", "深刻诠释", "有力印证", "生动展现",
+    "不可或缺", "举足轻重", "弥足珍贵", "意义深远", "影响深远",
+    "全新境界", "全新篇章", "全新入口", "效率的飞跃", "质的飞跃",
+    "深刻的变化", "深刻的变革", "深刻的转变", "显著的变化",
+    "完美融合", "和谐统一", "精心打造", "倾力打造", "致力于",
+    "全方位", "多层次", "多维度", "显著提升", "大幅提升", "有效提升",
+    # 补：套话收尾（对应 patterns-zh 31）
+    "让我们拭目以待", "期待更多可能", "未来可期", "让我们共同期待",
+    "综上所述", "总的来说", "不难看出", "不难发现", "由此可见",
 ]
 EN_WORDS = [
     "delve", "pivotal", "crucial", "testament", "tapestry", "underscore",
     "showcase", "vibrant", "seamless", "robust", "additionally", "moreover",
     "in conclusion", "it is worth noting", "landscape", "realm",
+    "game changer", "embark on", "unlock the", "navigate the", "testament to",
+    "pivotal moment", "ever-evolving", "cutting-edge", "world-class",
 ]
 STRUCTURES = [
-    ("二分对照壳", r"不是.{1,20}而是|不在于.{1,20}而在于|not (?:just|only|merely).{0,40}but"),
+    ("二分对照壳", r"不是.{1,20}而是|不在于.{1,20}而在于|不是.{1,20}更是|不仅是.{1,25}更是|不只是.{1,20}而是|not (?:just|only|merely).{0,40}but"),
     ("关联词对", r"一旦.{0,20}就|只有.{0,20}才|无论.{0,20}都|正是因为.{0,20}所以|随着.{0,20}的发展"),
     ("步骤承接", r"(?:拆完|说完|看完|理完|梳理完).{0,10}(?:再|便|就)"),
     ("戏剧化揭露", r"扯下.{0,6}面具|撕下.{0,6}外衣|揭开.{0,6}真面目|戳穿.{0,6}谎言"),
     ("极值判断壳", r"最(?:残酷|可怕|麻烦|棘手|讽刺|吊诡).{0,8}(?:地方|之处)在于|真正可怕的是"),
     ("位置定位壳", r"(?:正在|恰恰|就)(?:这里|这一点上)|裂缝里|夹缝中"),
     ("协作口吻", r"作为\s*(?:AI|人工智能)|截至我的知识|希望这能帮助你|接下来我们将|我们先来看|下面我们"),
+    # 补：语法层面的模板（对应 patterns-zh 13/15/27/30、trace-index 句式层）
+    ("拔高尾句", r"彰显(?:了|着)?.{0,25}(?:追求|价值|精神|实力|地位|理念|决心)|标志(?:着)?.{0,25}(?:新时代|新篇章|里程碑|重要一步|时刻)|体现(?:了)?.{0,20}(?:追求|理念|价值|决心)"),
+    ("时代背景开头", r"随着.{0,30}的发展|在.{0,25}的时代背景下|在.{0,25}的大背景下|在.{0,25}的背景下"),
+    ("套话收尾", r"让我们拭目以待|期待更多可能|未来可期|让我们共同期待|综上(?:所述)?|总而言之|总的来说"),
+    ("进行＋动词", r"进行(?:了)?.{2,8}(?:调整|测试|优化|检查|分析|研究|改进|升级)"),
+    ("层叠的", r"(?:\S{2,8}的){3,}"),
 ]
 CHATBOT = [
     "I hope this helps", "Great question", "Let me know", "Would you like",
@@ -66,6 +84,27 @@ def count_hits(text, needles, spans, flags=0):
             if not in_protected(match.start(), spans):
                 found[needle] += 1
     return found
+
+
+def collect_counts(text):
+    """返回 (词表命中 Counter, 结构命中 dict, 聊天残留 Counter, 段落长度列表)。"""
+    spans = protected_spans(text)
+    words = count_hits(text, ZH_WORDS, spans) + count_hits(text, EN_WORDS, spans, re.I)
+    structs = {}
+    for label, pattern in STRUCTURES:
+        hits = [m for m in re.finditer(pattern, text, re.I) if not in_protected(m.start(), spans)]
+        if hits:
+            structs[label] = len(hits)
+    bot = count_hits(text, CHATBOT, spans, re.I)
+    body = re.sub(r"```.*?```|`[^`\n]+`", "", text, flags=re.S)
+    paragraphs = [len(p.strip()) for p in re.split(r"\n\s*\n", body) if p.strip()]
+    return words, structs, bot, paragraphs
+
+
+def score(text):
+    """总量化分：词表命中 + 结构命中 + 聊天残留。仅用于对照，不代表文本质量。"""
+    words, structs, bot, _ = collect_counts(text)
+    return sum(words.values()) + sum(structs.values()) + sum(bot.values())
 
 
 def report(text):
@@ -131,8 +170,23 @@ def report(text):
 
 
 def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else None
-    report(read_input(path))
+    args = sys.argv[1:]
+    json_mode = "--json" in args
+    args = [a for a in args if a != "--json"]
+    path = args[0] if args else None
+    text = read_input(path)
+    if json_mode:
+        import json
+        words, structs, bot, paragraphs = collect_counts(text)
+        print(json.dumps({
+            "score": score(text),
+            "word_hits": dict(words),
+            "structure_hits": structs,
+            "chatbot_hits": dict(bot),
+            "paragraph_lengths": paragraphs,
+        }, ensure_ascii=False, indent=2))
+    else:
+        report(text)
 
 
 if __name__ == "__main__":
