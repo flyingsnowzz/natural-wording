@@ -30,7 +30,7 @@
 
 ### WorkBuddy
 
-技能已安装在：
+在当前环境中，技能已安装在：
 
 ```text
 ~/.workbuddy/skills/natural-wording/
