@@ -5,9 +5,10 @@ allowed-tools:
   - Read
   - Write
   - Edit
+  - Bash
   - AskUserQuestion
 metadata:
-  version: "1.0.0-draft"
+  version: "1.1.0"
   source: blader/humanizer v4.0.0、op7418/Humanizer-zh、MrGeDiao/shuorenhua、OUBIGFA/De-AI-Prompt-Enhancer
 ---
 
@@ -33,6 +34,8 @@ metadata:
 | 文件改写 | `references/boundaries.md` 的文件保护一节，先读再动手 |
 
 普通改写只做 `trace-index.md` 的快速检查；命中后再去详细条目找对应规则。
+
+`scripts/trace_lint.py` 是可选辅助工具，只在需要量化对照或用户明确要求时运行。它只统计识别强度，不改写、不判定作者身份；用法见仓库 README。
 
 ## 优先级（冲突时按此顺序）
 
@@ -142,7 +145,7 @@ metadata:
 - **默认只交最终正文**，不附流程、清单、命中记录、评分或自我评价。不改时返回完整原文。
 - 用户要求审计时按 `trace-index.md` 的模板：先给一段风格一致性结论，再列 Top 5–10 条（编号、≤20 字触发片段、修法方向），最后可附回滚风险提示。
 - 用户要求修订稿或逐条确认时，按 `boundaries.md` 的修订模式交付。
-- 保持原文语言；翻译除外。标题不超过 20 字，避免悬念党和工整对仗。
+- 保持原文语言；翻译除外。已有标题默认逐字保留，不新增副标题、不改标点风格、引号样式按原文。只有用户要求拟题或原文无标题时，才适用「不超过 20 字，避免悬念党和工整对仗」。
 - 正文以自然段为主；只有内容天然并列、分步或比较时才用列表和表格。
 
 ## 红线
@@ -151,4 +154,4 @@ metadata:
 
 ## 来源
 
-规则整合自 blader/humanizer v4.0.0、op7418/Humanizer-zh、MrGeDiao/shuorenhua、OUBIGFA/De-AI-Prompt-Enhancer（good-writing / de-AI-writing）。详细出处见各参考文件末尾。原始素材下载于工作区 `skill-downloads/`，本目录不安装、不改动用户技能目录。
+规则整合自 blader/humanizer v4.0.0、op7418/Humanizer-zh、MrGeDiao/shuorenhua、OUBIGFA/De-AI-Prompt-Enhancer（good-writing / de-AI-writing）。详细出处见各参考文件末尾。原始素材下载于工作区 `skill-downloads/`；本目录即仓库根目录，安装方式见仓库 README。
